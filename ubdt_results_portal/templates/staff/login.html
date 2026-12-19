@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Staff Login &bull; UBDT Results Portal{% endblock %}
+{% block content %}
+<div class="container-narrow">
+  <div class="auth-card">
+    <div class="auth-header">
+      <img src="{{ url_for('static', filename='images/vtu_logo.jpg') }}" alt="VTU Logo" style="object-fit:contain;padding:2px;">
+      <h1>Authorized Staff Login</h1>
+      <p>Restricted access for UBDTCE faculty &amp; administrators</p>
+    </div>
+    <div class="auth-body">
+      <form method="post" action="{{ url_for('staff_login') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-group">
+          <label for="staff_id">Staff Login ID / Username</label>
+          <input type="text" id="staff_id" name="staff_id" class="form-control" placeholder="e.g., STAFF001 or ADMIN001"
+                 value="{{ staff_id }}" style="text-transform:uppercase;" autofocus required>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:0.4rem;">Sign In to Staff Dashboard</button>
+      </form>
+
+      <div class="alert alert-info mt-2 mb-0" style="font-size:0.8rem;">
+        <span>Staff accounts are issued exclusively by an authorized administrator. Contact the department admin if you need access.</span>
+      </div>
+
+      <p style="text-align:center;margin:1rem 0 0;font-size:0.86rem;color:var(--text-muted);">
+        Are you a student? <a href="{{ url_for('student_login') }}" style="font-weight:600;">Go to Student Login</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

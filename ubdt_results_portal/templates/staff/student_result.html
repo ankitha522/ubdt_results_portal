@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Individual Student Marks{% if searched_usn %} &bull; {{ searched_usn }}{% endif %}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Individual Student Marks</h1>
+    <p class="page-subtitle">
+      Search using a student's USN (e.g., <strong>4UB24EC052</strong>) to view complete semester-wise marksheets with VTU pass/fail highlighting.
+    </p>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="{{ url_for('staff_student_lookup') }}" class="filter-bar">
+    <div class="form-group" style="max-width:340px;">
+      <label for="usn">Enter Student USN</label>
+      <input type="text" id="usn" name="usn" class="form-control" value="{{ searched_usn }}"
+             placeholder="e.g., 4UB24EC052" style="text-transform:uppercase;font-weight:600;" required autofocus>
+    </div>
+    <div class="form-group" style="flex:0 0 auto;min-width:auto;">
+      <button type="submit" class="btn btn-primary btn-lg">Search Student</button>
+    </div>
+  </form>
+</div>
+
+{% if searched_usn and not result %}
+  <div class="card empty-state">
+    <strong>No student found with USN "{{ searched_usn }}"</strong>
+    Verify the USN spelling or check the <a href="{{ url_for('staff_students') }}">Students directory</a>.
+  </div>
+{% elif result %}
+  <!-- Student Profile Banner -->
+  <div class="card" style="border-left:4px solid var(--gold);">
+    <div class="grid-4">
+      <div>
+        <div class="stat-label">Student Name</div>
+        <div style="font-size:1.12rem;font-weight:700;color:var(--navy);margin-top:0.15rem;">{{ result.student.name }}</div>
+      </div>
+      <div>
+        <div class="stat-label">USN</div>
+        <div style="font-size:1.12rem;font-weight:800;color:var(--navy);margin-top:0.15rem;">{{ result.student.usn }}</div>
+      </div>
+      <div>
+        <div class="stat-label">Department</div>
+        <div style="font-size:0.95rem;font-weight:600;color:var(--text);margin-top:0.2rem;">{{ BRANCH_MAP.get(result.student.branch, result.student.branch) }}</div>
+      </div>
+      <div>
+        <div class="stat-label">Registered Semester</div>
+        <div style="font-size:1.08rem;font-weight:700;color:var(--navy);margin-top:0.15rem;">Semester {{ result.student.semester }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overall Metrics -->
+  <div class="grid-4" style="margin-bottom:1.25rem;">
+    <div class="stat-card">
+      <div class="stat-label">Total Subjects</div>
+      <div class="stat-value">{{ result.total_subjects }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Grand Total Marks</div>
+      <div class="stat-value">{{ result.grand_total_marks|fmt_num }} <span style="font-size:0.9rem;color:var(--text-light);">/ {{ result.grand_max_marks|fmt_num }}</span></div>
+    </div>
+    <div class="stat-card gold">
+      <div class="stat-label">Overall Percentage</div>
+      <div class="stat-value">{{ "%.2f"|format(result.overall_percentage) }}%</div>
+    </div>
+    <div class="stat-card {% if result.total_failed > 0 %}red{% else %}green{% endif %}">
+      <div class="stat-label">Passed / Failed</div>
+      <div class="stat-value">{{ result.total_passed }} / {{ result.total_failed }}</div>
+    </div>
+  </div>
+
+  {% if result.semester_summary %}
+    <!-- Semester Switcher Tabs -->
+    <div class="sem-tabs" role="tablist" aria-label="Switch between semesters">
+      <button type="button" class="sem-tab {% if active_sem is none %}active{% endif %}" data-sem-target="all">
+        All Semesters ({{ result.total_subjects }})
+      </button>
+      {% for sem in result.semester_summary %}
+        <button type="button" class="sem-tab {% if active_sem == sem.semester %}active{% endif %}" data-sem-target="{{ sem.semester }}">
+          Semester {{ sem.semester }} ({{ "%.1f"|format(sem.percentage) }}%){% if sem.failed_count > 0 %} &bull; {{ sem.failed_count }} Fail{% endif %}
+        </button>
+      {% endfor %}
+    </div>
+
+    <!-- Semester-wise Marksheet Sections -->
+    {% for sem in result.semester_summary %}
+      <div class="card sem-section" data-sem="{{ sem.semester }}" {% if active_sem is not none and active_sem != sem.semester %}style="display:none;"{% endif %}>
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Semester {{ sem.semester }} Marksheet</h2>
+            <span class="text-muted">
+              Total: <strong>{{ sem.total_marks|fmt_num }} / {{ sem.max_marks|fmt_num }}</strong>
+              &bull; Percentage: <strong>{{ "%.2f"|format(sem.percentage) }}%</strong>
+              &bull; Passed: <strong>{{ sem.passed_count }}</strong>
+              {% if sem.failed_count > 0 %}
+                &bull; <strong style="color:var(--red);">Failed: {{ sem.failed_count }}</strong>
+              {% endif %}
+            </span>
+          </div>
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+            <span class="badge {% if sem.status_label == STATUS_VERIFIED %}badge-verified{% else %}badge-submitted{% endif %}">
+              {{ sem.status_label }}
+            </span>
+            {% for ms in result.marksheets if ms.semester == sem.semester %}
+              <a href="{{ url_for('staff_submission_detail', marksheet_id=ms.id) }}" class="btn btn-outline btn-sm">View Uploaded Marksheet</a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="center-col">Sl. No.</th>
+                <th>Subject Code</th>
+                <th>Subject Name</th>
+                <th class="num-col">Internal Marks</th>
+                <th class="num-col">External Marks</th>
+                <th class="num-col">Total Marks</th>
+                <th class="center-col">Result</th>
+                <th class="center-col">Verification</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in sem.subjects %}
+                <tr class="{% if not s.is_pass %}row-fail{% endif %}">
+                  <td class="center-col">{{ loop.index }}</td>
+                  <td class="fw-bold">
+                    <a href="{{ url_for('staff_subject_results', branch=s.branch, semester=s.semester, subject_code=s.subject_code) }}">
+                      {{ s.subject_code }}
+                    </a>
+                  </td>
+                  <td>
+                    {{ s.subject_name }}
+                    {% if s.is_cie_only %}
+                      <span class="text-muted" style="font-size:0.74rem;">(CIE only)</span>
+                    {% endif %}
+                  </td>
+                  <td class="num-col">{{ s.internal_marks|fmt_num }}</td>
+                  <td class="num-col">{{ s.external_marks|fmt_num }}</td>
+                  <td class="num-col fw-bold">{{ s.total_marks|fmt_num }}</td>
+                  <td class="center-col">
+                    {% if s.is_pass %}
+                      <span class="badge badge-pass">PASS</span>
+                    {% else %}
+                      <span class="badge badge-fail" title="{{ s.result_reason_text }}">FAIL</span>
+                      <div style="font-size:0.72rem;color:var(--red);margin-top:0.15rem;">{{ s.result_reason_text }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="center-col">
+                    <span class="badge {% if s.status == STATUS_VERIFIED %}badge-verified{% else %}badge-submitted{% endif %}">
+                      {{ s.status }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="5">Semester {{ sem.semester }} Total ({{ sem.subject_count }} Subjects)</td>
+                <td class="num-col">{{ sem.total_marks|fmt_num }} / {{ sem.max_marks|fmt_num }}</td>
+                <td class="center-col">{{ "%.2f"|format(sem.percentage) }}%</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    {% endfor %}
+
+    <p class="text-muted" style="font-size:0.8rem;">
+      <strong>VTU Passing Criteria Applied:</strong>
+      Regular courses (50 CIE + 50 SEE): Internal &ge; 20, External &ge; 18, Total &ge; 40.
+      2018/2017 scheme (40 CIE + 60 SEE): Internal &ge; 16, External &ge; 21, Total &ge; 40.
+      CIE-only / activity courses (100 CIE): Total &ge; 40.
+    </p>
+  {% else %}
+    <div class="card empty-state">
+      <strong>No submitted academic records yet for {{ result.student.usn }}</strong>
+      This student is registered, but has not yet submitted any marksheet results (drafts remain private).
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const tabs = document.querySelectorAll(".sem-tab");
+  const sections = document.querySelectorAll(".sem-section");
+  if (!tabs.length || !sections.length) return;
+  tabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.semTarget;
+      tabs.forEach((t) => t.classList.toggle("active", t === btn));
+      sections.forEach((sec) => {
+        sec.style.display = (target === "all" || sec.dataset.sem === target) ? "" : "none";
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

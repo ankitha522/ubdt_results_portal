@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Student Submissions &bull; Staff Portal{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Marksheet Verification</h1>
+    <p class="page-subtitle">Review uploaded marksheets, compare OCR-extracted vs corrected marks, and approve or reject submissions.</p>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="{{ url_for('staff_submissions') }}" class="filter-bar">
+    <div class="form-group" style="flex:1.6 1 200px;">
+      <label for="usn">Search USN or Name</label>
+      <input type="text" id="usn" name="usn" class="form-control" value="{{ filters.usn }}" placeholder="e.g., 4UB24EC052">
+    </div>
+    <div class="form-group">
+      <label for="semester">Semester</label>
+      <select id="semester" name="semester" class="form-control">
+        <option value="">All Semesters</option>
+        {% for s in SEMESTERS %}
+          <option value="{{ s }}" {% if filters.semester == (s|string) %}selected{% endif %}>Semester {{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="branch">Branch</label>
+      <select id="branch" name="branch" class="form-control">
+        <option value="">All Branches</option>
+        {% for code, label in BRANCHES %}
+          <option value="{{ code }}" {% if filters.branch == code %}selected{% endif %}>{{ code }} &mdash; {{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="status">Status</label>
+      <select id="status" name="status" class="form-control">
+        <option value="">All Submitted</option>
+        <option value="{{ STATUS_SUBMITTED }}" {% if filters.status == STATUS_SUBMITTED %}selected{% endif %}>Submitted (Pending)</option>
+        <option value="{{ STATUS_VERIFIED }}" {% if filters.status == STATUS_VERIFIED %}selected{% endif %}>Verified</option>
+        <option value="{{ STATUS_REJECTED }}" {% if filters.status == STATUS_REJECTED %}selected{% endif %}>Rejected / Correction Required</option>
+      </select>
+    </div>
+    <div class="form-group" style="flex:0 0 auto;min-width:auto;display:flex;flex-direction:row;gap:0.45rem;">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{{ url_for('staff_submissions') }}" class="btn btn-outline">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Submissions ({{ submissions|length }})</h2>
+  </div>
+  {% if submissions %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>USN</th>
+            <th>Student Name</th>
+            <th class="center-col">Branch</th>
+            <th class="center-col">Sem</th>
+            <th class="center-col">Subjects</th>
+            <th class="num-col">Total Marks</th>
+            <th class="num-col">Percentage</th>
+            <th class="center-col">Status</th>
+            <th>Submitted</th>
+            <th class="center-col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in submissions %}
+            <tr>
+              <td class="fw-bold"><a href="{{ url_for('staff_individual_result', usn=m.usn) }}">{{ m.usn }}</a></td>
+              <td><a href="{{ url_for('staff_individual_result', usn=m.usn) }}">{{ m.student_name }}</a></td>
+              <td class="center-col">{{ m.branch }}</td>
+              <td class="center-col">{{ m.semester }}</td>
+              <td class="center-col">{{ m.total_subjects }}</td>
+              <td class="num-col">{{ m.grand_total_marks|fmt_num }} / {{ m.grand_max_marks|fmt_num }}</td>
+              <td class="num-col fw-bold">{{ "%.2f"|format(m.overall_percentage or 0) }}%</td>
+              <td class="center-col">
+                {% if m.status == STATUS_VERIFIED %}
+                  <span class="badge badge-verified">{{ m.status }}</span>
+                {% elif m.status == STATUS_SUBMITTED %}
+                  <span class="badge badge-submitted">{{ m.status }}</span>
+                {% else %}
+                  <span class="badge badge-rejected">{{ m.status }}</span>
+                {% endif %}
+              </td>
+              <td style="font-size:0.8rem;white-space:nowrap;">{{ m.submitted_at|fmt_date }}</td>
+              <td class="center-col">
+                <a href="{{ url_for('staff_submission_detail', marksheet_id=m.id) }}" class="btn btn-primary btn-sm">Verify / Inspect</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <strong>No matching submissions found</strong>
+      Adjust your filters or check back once students submit their corrected marksheets.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

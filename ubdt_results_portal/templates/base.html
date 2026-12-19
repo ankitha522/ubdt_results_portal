@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}UBDT Academic Results Portal{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% set is_dashboard = session.get('role') in ('student', 'staff', 'admin') and request.endpoint not in ('index', 'student_login', 'student_register', 'staff_login') %}
+
+  {% if is_dashboard %}
+    <div class="app-shell">
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+      <aside class="sidebar" id="app-sidebar" aria-label="Dashboard Navigation">
+        <a href="{{ url_for('student_dashboard' if session.get('role') == 'student' else 'staff_dashboard') }}" class="sidebar-brand">
+          <div class="sidebar-logos">
+            <img src="{{ url_for('static', filename='images/vtu_logo.jpg') }}" alt="VTU Logo" class="sidebar-logo vtu">
+            <img src="{{ url_for('static', filename='images/ubdt_logo.jpg') }}" alt="UBDTCE Emblem" class="sidebar-logo">
+          </div>
+          <div>
+            <div class="sidebar-brand-title">UBDTCE Portal</div>
+            <div class="sidebar-brand-sub">{% if session.get('role') == 'student' %}Student Dashboard{% else %}Faculty Dashboard{% endif %}</div>
+          </div>
+        </a>
+
+        <div class="sidebar-profile">
+          <div class="sidebar-profile-name">{{ session.get('user_name') }}</div>
+          <div class="sidebar-profile-meta">
+            {% if session.get('role') == 'student' %}
+              {{ session.get('usn') }} &bull; {{ session.get('branch') }} &bull; Sem {{ session.get('semester') }}
+            {% else %}
+              {{ session.get('staff_id') }} &bull; {{ 'Admin' if session.get('role') == 'admin' else 'Faculty' }}
+            {% endif %}
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          {% if session.get('role') == 'student' %}
+            <a href="{{ url_for('student_dashboard') }}" class="sidebar-link {% if request.endpoint in ('student_dashboard', 'student_marksheet_detail') %}active{% endif %}">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Dashboard &amp; Upload</span>
+            </a>
+            <a href="{{ url_for('student_results') }}" class="sidebar-link {% if request.endpoint == 'student_results' %}active{% endif %}">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+              <span>My Results</span>
+            </a>
+          {% else %}
+            <a href="{{ url_for('staff_dashboard') }}" class="sidebar-link {% if request.endpoint == 'staff_dashboard' %}active{% endif %}">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Dashboard Overview</span>
+            </a>
+            <a href="{{ url_for('staff_students') }}" class="sidebar-link {% if request.endpoint == 'staff_students' %}active{% endif %}">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Students</span>
+            </a>
+            <a href="{{ url_for('staff_subject_results') }}" class="sidebar-link {% if request.endpoint == 'staff_subject_results' %}active{% endif %}">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              <span>Subject-Wise Marks</span>
+            </a>
+            <a href="{{ url_for('staff_student_lookup') }}" class="sidebar-link {% if request.endpoint in ('staff_student_lookup', 'staff_individual_result') %}active{% endif %}">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Individual Marks</span>
+            </a>
+            <a href="{{ url_for('staff_submissions') }}" class="sidebar-link {% if request.endpoint in ('staff_submissions', 'staff_submission_detail') %}active{% endif %}">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span>Verification</span>
+              {% if pending_verification_count %}
+                <span class="sidebar-badge">{{ pending_verification_count }}</span>
+              {% endif %}
+            </a>
+            {% if session.get('role') == 'admin' %}
+              <div class="sidebar-divider"></div>
+              <a href="{{ url_for('manage_staff') }}" class="sidebar-link {% if request.endpoint == 'manage_staff' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span>Manage Staff</span>
+              </a>
+            {% endif %}
+          {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+          <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="sidebar-logout">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Logout</span>
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <div class="app-main">
+        <header class="mobile-topbar">
+          <button type="button" class="menu-toggle" id="sidebar-toggle" aria-label="Open menu">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <span class="mobile-topbar-title">U.B.D.T. College of Engineering &bull; {% if session.get('role') == 'student' %}Student{% else %}Faculty{% endif %}</span>
+        </header>
+
+        <header class="content-topbar">
+          <div class="content-topbar-left">
+            <span class="content-topbar-inst">U.B.D.T. College of Engineering, Davangere &mdash; VTU Belagavi</span>
+          </div>
+          <div class="content-topbar-right">
+            <span class="nav-user content-user-pill">
+              {% if session.get('role') == 'student' %}{{ session.get('usn') }}{% else %}{{ session.get('staff_id') }}{% if session.get('role') == 'admin' %} (Admin){% endif %}{% endif %}
+            </span>
+          </div>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack">
+              {% for category, msg in messages %}
+                <div class="alert alert-{{ category if category in ('success','error','warning','info') else 'info' }}">
+                  <span>{{ msg }}</span>
+                  <button type="button" class="alert-close" onclick="this.parentElement.remove()" aria-label="Dismiss">&times;</button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <main class="app-content">
+          {% block content %}{% endblock %}
+        </main>
+
+        <footer class="footer">
+          &copy; {{ current_year }} U.B.D.T. College of Engineering, Davangere &mdash; Affiliated to Visvesvaraya Technological University (VTU), Belagavi.
+        </footer>
+      </div>
+    </div>
+  {% else %}
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="{{ url_for('index') }}" class="brand">
+          <div class="brand-logos">
+            <img src="{{ url_for('static', filename='images/vtu_logo.jpg') }}" alt="VTU Logo" class="brand-logo vtu">
+            <img src="{{ url_for('static', filename='images/ubdt_logo.jpg') }}" alt="UBDTCE Emblem" class="brand-logo">
+          </div>
+          <div>
+            <div class="brand-title">U.B.D.T. College of Engineering, Davangere</div>
+            <div class="brand-sub">Visvesvaraya Technological University, Belagavi &bull; Academic Results &amp; OCR Portal</div>
+          </div>
+        </a>
+
+        <nav class="topbar-nav">
+          {% if session.get('role') == 'student' %}
+            <a href="{{ url_for('student_dashboard') }}" class="btn btn-gold btn-sm">Student Dashboard</a>
+          {% elif session.get('role') in ('staff', 'admin') %}
+            <a href="{{ url_for('staff_dashboard') }}" class="btn btn-gold btn-sm">Faculty Dashboard</a>
+          {% else %}
+            <a href="{{ url_for('student_login') }}" class="nav-link {% if request.endpoint == 'student_login' %}active{% endif %}">Student Login</a>
+            <a href="{{ url_for('student_register') }}" class="nav-link {% if request.endpoint == 'student_register' %}active{% endif %}">Register</a>
+            <a href="{{ url_for('staff_login') }}" class="btn btn-gold btn-sm">Faculty Login</a>
+          {% endif %}
+        </nav>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ('success','error','warning','info') else 'info' }}">
+              <span>{{ msg }}</span>
+              <button type="button" class="alert-close" onclick="this.parentElement.remove()" aria-label="Dismiss">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <main class="container">
+      {{ self.content() }}
+    </main>
+
+    <footer class="footer">
+      &copy; {{ current_year }} U.B.D.T. College of Engineering, Davangere &mdash; Affiliated to Visvesvaraya Technological University (VTU), Belagavi.
+      <br><span style="font-size:0.76rem;">Student OCR Marksheet Verification &amp; Academic Analytics Portal</span>
+    </footer>
+  {% endif %}
+
+  <script>
+    (function () {
+      const toggle = document.getElementById("sidebar-toggle");
+      const sidebar = document.getElementById("app-sidebar");
+      const backdrop = document.getElementById("sidebar-backdrop");
+      if (!toggle || !sidebar || !backdrop) return;
+      function close() {
+        sidebar.classList.remove("open");
+        backdrop.classList.remove("open");
+      }
+      toggle.addEventListener("click", () => {
+        sidebar.classList.toggle("open");
+        backdrop.classList.toggle("open");
+      });
+      backdrop.addEventListener("click", close);
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

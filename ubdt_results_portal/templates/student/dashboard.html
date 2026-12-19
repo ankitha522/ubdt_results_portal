@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard &bull; {{ student.usn }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Welcome, {{ student.name }}</h1>
+    <p class="page-subtitle">
+      <strong>{{ student.usn }}</strong> &bull; Semester {{ student.semester }} &bull;
+      {{ BRANCH_MAP.get(student.branch, student.branch) }}
+    </p>
+  </div>
+  <a href="{{ url_for('student_results') }}" class="btn btn-outline">View My Results Summary</a>
+</div>
+
+<div class="grid-5" style="margin-bottom:1.25rem;">
+  <div class="stat-card">
+    <div class="stat-label">Total Uploads</div>
+    <div class="stat-value">{{ counts.total }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Draft</div>
+    <div class="stat-value">{{ counts.draft }}</div>
+  </div>
+  <div class="stat-card amber">
+    <div class="stat-label">Submitted</div>
+    <div class="stat-value">{{ counts.submitted }}</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-label">Verified</div>
+    <div class="stat-value">{{ counts.verified }}</div>
+  </div>
+  <div class="stat-card red">
+    <div class="stat-label">Correction Req.</div>
+    <div class="stat-value">{{ counts.rejected }}</div>
+  </div>
+</div>
+
+<!-- Upload New Marksheet Card -->
+<div class="card" style="border-left:4px solid var(--gold);">
+  <div class="card-header">
+    <h2 class="card-title">Upload New Marksheet for OCR Extraction</h2>
+    <span class="badge badge-draft">JPG &bull; JPEG &bull; PNG &bull; PDF (Max 10 MB)</span>
+  </div>
+  <form method="post" action="{{ url_for('student_upload') }}" enctype="multipart/form-data" class="filter-bar">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group" style="max-width:190px;">
+      <label for="semester">Marksheet Semester</label>
+      <select id="semester" name="semester" class="form-control">
+        {% for s in SEMESTERS %}
+          <option value="{{ s }}" {% if s == student.semester %}selected{% endif %}>Semester {{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="flex:2 1 280px;">
+      <label for="marksheet">Select Marksheet File</label>
+      <input type="file" id="marksheet" name="marksheet" class="form-control"
+             accept=".jpg,.jpeg,.png,.pdf" required>
+    </div>
+    <div class="form-group" style="flex:0 0 auto;min-width:auto;">
+      <button type="submit" class="btn btn-primary btn-lg">Upload &amp; Open OCR Workspace</button>
+    </div>
+  </form>
+  <p class="text-muted mt-1 mb-0">
+    After uploading, click <strong>Extract Marks</strong> to automatically run Tesseract OCR,
+    correct any extraction errors manually, preview your results, and submit for staff verification.
+  </p>
+</div>
+
+<!-- Marksheet History -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">My Uploaded Marksheets &amp; Submission Status</h2>
+  </div>
+
+  {% if marksheets %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Marksheet</th>
+            <th class="center-col">Sem</th>
+            <th class="center-col">Subjects</th>
+            <th class="num-col">Total Marks</th>
+            <th class="num-col">Percentage</th>
+            <th class="center-col">Status</th>
+            <th>Staff Remarks</th>
+            <th>Updated</th>
+            <th class="center-col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in marksheets %}
+            <tr>
+              <td>
+                <div class="fw-bold">{{ m.original_filename }}</div>
+                <div class="text-muted" style="font-size:0.76rem;">{{ m.file_type|upper }} &bull; {{ (m.file_size / 1024)|round(1) }} KB</div>
+              </td>
+              <td class="center-col">{{ m.semester }}</td>
+              <td class="center-col">{{ m.total_subjects }}</td>
+              <td class="num-col">{{ m.grand_total_marks|fmt_num }} / {{ m.grand_max_marks|fmt_num }}</td>
+              <td class="num-col fw-bold">{{ "%.2f"|format(m.overall_percentage or 0) }}%</td>
+              <td class="center-col">
+                {% if m.status == STATUS_VERIFIED %}
+                  <span class="badge badge-verified">{{ m.status }}</span>
+                {% elif m.status == STATUS_SUBMITTED %}
+                  <span class="badge badge-submitted">{{ m.status }}</span>
+                {% elif m.status == STATUS_REJECTED %}
+                  <span class="badge badge-rejected">{{ m.status }}</span>
+                {% else %}
+                  <span class="badge badge-draft">{{ m.status }}</span>
+                {% endif %}
+              </td>
+              <td style="max-width:220px;font-size:0.82rem;">
+                {% if m.staff_remarks %}
+                  <span style="color:{% if m.status == STATUS_REJECTED %}var(--red){% else %}var(--text-muted){% endif %};">
+                    {{ m.staff_remarks }}
+                  </span>
+                {% else %}
+                  <span class="text-muted">&mdash;</span>
+                {% endif %}
+              </td>
+              <td style="font-size:0.8rem;white-space:nowrap;">{{ m.updated_at|fmt_date }}</td>
+              <td class="center-col" style="white-space:nowrap;">
+                <a href="{{ url_for('student_marksheet_detail', marksheet_id=m.id) }}"
+                   class="btn {% if m.status in (STATUS_DRAFT, STATUS_REJECTED) %}btn-gold{% else %}btn-outline{% endif %} btn-sm">
+                  {% if m.status == STATUS_DRAFT %}Extract / Edit
+                  {% elif m.status == STATUS_REJECTED %}Fix &amp; Resubmit
+                  {% else %}View Locked{% endif %}
+                </a>
+                {% if m.status in (STATUS_DRAFT, STATUS_REJECTED) %}
+                  <form method="post" action="{{ url_for('student_delete_marksheet', marksheet_id=m.id) }}"
+                        class="inline-form"
+                        onsubmit="return confirm('Delete this uploaded marksheet ({{ m.original_filename }})? You can upload the correct file afterwards.');">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger btn-sm" title="Delete wrong marksheet">Delete</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <strong>No marksheets uploaded yet</strong>
+      Upload a JPG, JPEG, PNG, or PDF marksheet above to begin OCR extraction.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

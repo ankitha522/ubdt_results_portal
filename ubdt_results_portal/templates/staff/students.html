@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Registered Students &bull; Staff Portal{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Registered Students</h1>
+    <p class="page-subtitle">View all students registered on the portal and open their complete academic results</p>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="{{ url_for('staff_students') }}" class="filter-bar">
+    <div class="form-group" style="flex:2 1 220px;">
+      <label for="usn">Search by USN or Name</label>
+      <input type="text" id="usn" name="usn" class="form-control" value="{{ filters.usn }}" placeholder="e.g., 4UB24EC052">
+    </div>
+    <div class="form-group">
+      <label for="semester">Semester</label>
+      <select id="semester" name="semester" class="form-control">
+        <option value="">All Semesters</option>
+        {% for s in SEMESTERS %}
+          <option value="{{ s }}" {% if filters.semester == (s|string) %}selected{% endif %}>Semester {{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="branch">Department</label>
+      <select id="branch" name="branch" class="form-control">
+        <option value="">All Departments</option>
+        {% for code, label in BRANCHES %}
+          <option value="{{ code }}" {% if filters.branch == code %}selected{% endif %}>{{ code }} &mdash; {{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="flex:0 0 auto;min-width:auto;display:flex;flex-direction:row;gap:0.45rem;">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{{ url_for('staff_students') }}" class="btn btn-outline">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Student Directory ({{ students|length }})</h2>
+  </div>
+  {% if students %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="center-col">Sl. No.</th>
+            <th>Student Name</th>
+            <th>USN</th>
+            <th class="center-col">Department</th>
+            <th class="center-col">Semester</th>
+            <th class="center-col">Submitted Records</th>
+            <th class="center-col">Verified</th>
+            <th class="center-col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for st in students %}
+            <tr>
+              <td class="center-col">{{ loop.index }}</td>
+              <td><a href="{{ url_for('staff_individual_result', usn=st.usn) }}">{{ st.name }}</a></td>
+              <td class="fw-bold"><a href="{{ url_for('staff_individual_result', usn=st.usn) }}">{{ st.usn }}</a></td>
+              <td class="center-col">{{ st.branch }}</td>
+              <td class="center-col">{{ st.semester }}</td>
+              <td class="center-col">{{ st.submitted_count or 0 }}</td>
+              <td class="center-col">
+                {% if st.verified_count %}
+                  <span class="badge badge-verified">{{ st.verified_count }}</span>
+                {% else %}
+                  <span class="text-muted">0</span>
+                {% endif %}
+              </td>
+              <td class="center-col">
+                <a href="{{ url_for('staff_individual_result', usn=st.usn) }}" class="btn btn-outline btn-sm">View Result</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <strong>No students found</strong>
+      Try clearing the search filters or wait for students to register.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

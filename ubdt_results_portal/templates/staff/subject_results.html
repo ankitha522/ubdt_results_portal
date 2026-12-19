@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block title %}Subject-Wise Marks Management{% if subject_code %} &bull; {{ subject_code }}{% endif %}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Subject-Wise Marks Management</h1>
+    <p class="page-subtitle">
+      Select a <strong>Department</strong> and <strong>Semester</strong> to view all available subjects.
+      Official reports include <strong>Verified marks only</strong> in ascending USN order.
+    </p>
+  </div>
+  {% if rows %}
+    <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+      <a href="{{ url_for('staff_export_subject_excel', branch=filters.branch, semester=filters.semester, subject_code=subject_code, usn=filters.usn) }}"
+         class="btn btn-success">Export Excel (.xlsx)</a>
+      <a href="{{ url_for('staff_export_subject_pdf', branch=filters.branch, semester=filters.semester, subject_code=subject_code, usn=filters.usn) }}"
+         class="btn btn-primary">Export PDF (.pdf)</a>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Step-by-step Department -> Semester -> Subject Filter Card -->
+<div class="card" style="border-left:4px solid var(--gold);">
+  <form method="get" action="{{ url_for('staff_subject_results') }}" id="subject-filter-form" class="filter-bar">
+    <div class="form-group" style="flex:1.2 1 200px;">
+      <label for="branch">1. Select Department</label>
+      <select id="branch" name="branch" class="form-control" required>
+        <option value="">-- Select Department --</option>
+        {% for code, label in BRANCHES %}
+          <option value="{{ code }}" {% if filters.branch == code %}selected{% endif %}>{{ code }} &mdash; {{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group" style="flex:0.8 1 150px;">
+      <label for="semester">2. Select Semester</label>
+      <select id="semester" name="semester" class="form-control" required>
+        <option value="">-- Select Semester --</option>
+        {% for s in SEMESTERS %}
+          <option value="{{ s }}" {% if filters.semester == (s|string) %}selected{% endif %}>Semester {{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group" style="flex:1.6 1 260px;">
+      <label for="subject_code">3. Select Subject (Code &amp; Name)</label>
+      <select id="subject_code" name="subject_code" class="form-control" {% if not available_subjects %}disabled{% endif %} required>
+        {% if not filters.branch or not filters.semester %}
+          <option value="">Select department &amp; semester first</option>
+        {% elif not available_subjects %}
+          <option value="">No subjects recorded for this dept &amp; semester</option>
+        {% else %}
+          <option value="">-- Select Subject --</option>
+          {% for sc in available_subjects %}
+            <option value="{{ sc.code }}" {% if subject_code == sc.code %}selected{% endif %}>
+              {{ sc.code }} &mdash; {{ sc.name }}{% if sc.verified_count == 0 and sc.pending_count > 0 %} (Pending Verification){% endif %}
+            </option>
+          {% endfor %}
+        {% endif %}
+      </select>
+    </div>
+
+    <div class="form-group" style="flex:0.8 1 150px;">
+      <label for="usn">Filter USN (optional)</label>
+      <input type="text" id="usn" name="usn" class="form-control" value="{{ filters.usn }}" placeholder="e.g., 4UB24EC052" style="text-transform:uppercase;">
+    </div>
+
+    <div class="form-group" style="flex:0 0 auto;min-width:auto;display:flex;flex-direction:row;gap:0.45rem;">
+      <button type="submit" class="btn btn-gold">View Marks</button>
+      <a href="{{ url_for('staff_subject_results') }}" class="btn btn-outline">Reset</a>
+    </div>
+  </form>
+
+  <!-- Clickable available subjects list for selected Department & Semester -->
+  <div id="available-subjects-panel" style="margin-top:0.95rem;{% if not (filters.branch and filters.semester) %}display:none;{% endif %}">
+    <div style="font-size:0.8rem;font-weight:700;color:var(--navy);margin-bottom:0.45rem;" id="available-subjects-heading">
+      {% if filters.branch and filters.semester %}
+        Available Subjects for {{ filters.branch }} &bull; Semester {{ filters.semester }} ({{ available_subjects|length }}):
+      {% endif %}
+    </div>
+    <div class="chip-group" id="available-subjects-chips">
+      {% for sc in available_subjects %}
+        <a href="{{ url_for('staff_subject_results', branch=filters.branch, semester=filters.semester, subject_code=sc.code) }}"
+           class="chip"
+           style="{% if subject_code == sc.code %}background:var(--navy);color:#FFFFFF;border-color:var(--navy);{% endif %}"
+           title="Verified: {{ sc.verified_count }}, Pending Verification: {{ sc.pending_count }}">
+          <strong>{{ sc.code }}</strong>&nbsp;&mdash; {{ sc.name }}
+          {% if sc.verified_count > 0 %}
+            &nbsp;({{ sc.verified_count }} verified)
+          {% elif sc.pending_count > 0 %}
+            &nbsp;(pending verification)
+          {% endif %}
+        </a>
+      {% else %}
+        {% if filters.branch and filters.semester %}
+          <span class="text-muted">No submitted or verified subjects found for {{ filters.branch }} Semester {{ filters.semester }}.</span>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if subject_code and filters.branch and filters.semester %}
+  {% if stats.pending_excluded_count > 0 %}
+    <div class="alert alert-warning" style="margin-bottom:1rem;">
+      <span>
+        <strong>Note:</strong> {{ stats.pending_excluded_count }} unverified (Submitted) student record(s) for
+        <strong>{{ subject_code }}</strong> ({{ filters.branch }}, Sem {{ filters.semester }}) are excluded from this official report and class percentage calculation.
+        <a href="{{ url_for('staff_submissions', branch=filters.branch, semester=filters.semester, status=STATUS_SUBMITTED) }}" style="font-weight:700;text-decoration:underline;">Review pending submissions &rarr;</a>
+      </span>
+    </div>
+  {% endif %}
+
+  {% if rows %}
+    <!-- Class Percentage Callout Banner (clearly displayed above the table) -->
+    <div class="class-pct-banner">
+      <div>
+        <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:#CBD5E1;font-weight:700;">
+          Class Percentage &bull; {{ filters.branch }} Semester {{ filters.semester }} &bull; {{ subject_code }}
+        </div>
+        <div class="class-pct-value">{{ "%.2f"|format(stats.class_percentage) }}%</div>
+        <div class="class-pct-formula">
+          Formula: ({{ stats.sum_total_marks|fmt_num }} &divide; {{ stats.sum_max_marks|fmt_num }}) &times; 100
+          &nbsp;&bull;&nbsp; {{ stats.count }} verified student{{ 's' if stats.count != 1 else '' }} (duplicates &amp; unverified excluded)
+        </div>
+      </div>
+      <div style="display:flex;gap:1.25rem;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:0.72rem;text-transform:uppercase;color:#CBD5E1;">Highest</div>
+          <div style="font-size:1.35rem;font-weight:800;">{{ stats.highest_marks|fmt_num }}</div>
+        </div>
+        <div>
+          <div style="font-size:0.72rem;text-transform:uppercase;color:#CBD5E1;">Lowest</div>
+          <div style="font-size:1.35rem;font-weight:800;">{{ stats.lowest_marks|fmt_num }}</div>
+        </div>
+        <div>
+          <div style="font-size:0.72rem;text-transform:uppercase;color:#CBD5E1;">Pass / Fail</div>
+          <div style="font-size:1.35rem;font-weight:800;">{{ stats.passed_count }} / {{ stats.failed_count }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{{ subject_code }}{% if subject_name %} &mdash; {{ subject_name }}{% endif %}</h2>
+          <span class="text-muted">
+            {{ BRANCH_MAP.get(filters.branch, filters.branch) }} &bull; Semester {{ filters.semester }} &bull;
+            Sorted in ascending USN order &bull; Verified marks only
+          </span>
+        </div>
+        <span class="badge badge-verified">Official Verified Report</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="center-col">Sl. No.</th>
+              <th>Student Name</th>
+              <th>USN</th>
+              <th>Subject Code</th>
+              <th>Subject Name</th>
+              <th class="num-col">Internal Marks</th>
+              <th class="num-col">External Marks</th>
+              <th class="num-col">Total Marks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+              <tr class="{% if not r.is_pass %}row-fail{% endif %}" title="{% if not r.is_pass %}FAIL: {{ r.result_reason_text }}{% endif %}">
+                <td class="center-col">{{ loop.index }}</td>
+                <td>
+                  <a href="{{ url_for('staff_individual_result', usn=r.usn, semester=r.semester) }}">{{ r.student_name }}</a>
+                </td>
+                <td class="fw-bold">
+                  <a href="{{ url_for('staff_individual_result', usn=r.usn, semester=r.semester) }}">{{ r.usn }}</a>
+                </td>
+                <td class="fw-bold">{{ r.subject_code }}</td>
+                <td>{{ r.subject_name }}</td>
+                <td class="num-col">{{ r.internal_marks|fmt_num }}</td>
+                <td class="num-col">{{ r.external_marks|fmt_num }}</td>
+                <td class="num-col fw-bold">
+                  {{ r.total_marks|fmt_num }}
+                  {% if not r.is_pass %}
+                    <span class="badge badge-fail" style="margin-left:0.35rem;" title="{{ r.result_reason_text }}">FAIL</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="5">Total ({{ stats.count }} Verified Student{{ 's' if stats.count != 1 else '' }})</td>
+              <td colspan="2" class="num-col">Sum: {{ stats.sum_total_marks|fmt_num }} / {{ stats.sum_max_marks|fmt_num }}</td>
+              <td class="num-col">Class %: {{ "%.2f"|format(stats.class_percentage) }}%</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <div class="card empty-state">
+      <strong>No verified marks found for "{{ subject_code }}" in {{ filters.branch }} Semester {{ filters.semester }}</strong>
+      {% if stats.pending_excluded_count > 0 %}
+        There are {{ stats.pending_excluded_count }} submitted marksheet(s) awaiting faculty verification.
+        Verify them in the <a href="{{ url_for('staff_submissions', branch=filters.branch, semester=filters.semester, status=STATUS_SUBMITTED) }}">Verification page</a>
+        to include them in the official report and class percentage.
+      {% else %}
+        Verify that the correct department, semester, and subject were selected.
+      {% endif %}
+    </div>
+  {% endif %}
+{% elif not filters.branch or not filters.semester %}
+  <div class="card empty-state">
+    <strong>Select a Department and Semester above</strong>
+    Available subject codes and names for that exact department and semester will load automatically.
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const branchEl = document.getElementById("branch");
+  const semEl = document.getElementById("semester");
+  const subjEl = document.getElementById("subject_code");
+  const panel = document.getElementById("available-subjects-panel");
+  const heading = document.getElementById("available-subjects-heading");
+  const chips = document.getElementById("available-subjects-chips");
+  const apiBase = {{ url_for('api_staff_subjects')|tojson }};
+  const reportBase = {{ url_for('staff_subject_results')|tojson }};
+
+  function escapeHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function loadSubjects() {
+    const branch = branchEl.value;
+    const semester = semEl.value;
+    if (!branch || !semester) {
+      subjEl.disabled = true;
+      subjEl.innerHTML = '<option value="">Select department &amp; semester first</option>';
+      panel.style.display = "none";
+      return;
+    }
+    subjEl.disabled = true;
+    subjEl.innerHTML = '<option value="">Loading subjects...</option>';
+    try {
+      const url = `${apiBase}?branch=${encodeURIComponent(branch)}&semester=${encodeURIComponent(semester)}`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+      const list = data.subjects || [];
+      panel.style.display = "block";
+      heading.textContent = `Available Subjects for ${branch} • Semester ${semester} (${list.length}):`;
+      if (list.length === 0) {
+        subjEl.innerHTML = '<option value="">No subjects recorded for this dept &amp; semester</option>';
+        chips.innerHTML = `<span class="text-muted">No submitted or verified subjects found for ${escapeHtml(branch)} Semester ${escapeHtml(semester)}.</span>`;
+        return;
+      }
+      subjEl.disabled = false;
+      subjEl.innerHTML =
+        '<option value="">-- Select Subject --</option>' +
+        list.map((sc) => {
+          const note = sc.verified_count === 0 && sc.pending_count > 0 ? " (Pending Verification)" : "";
+          return `<option value="${escapeHtml(sc.code)}">${escapeHtml(sc.code)} — ${escapeHtml(sc.name)}${note}</option>`;
+        }).join("");
+      chips.innerHTML = list.map((sc) => {
+        const href = `${reportBase}?branch=${encodeURIComponent(branch)}&semester=${encodeURIComponent(semester)}&subject_code=${encodeURIComponent(sc.code)}`;
+        const countTag = sc.verified_count > 0
+          ? ` (${sc.verified_count} verified)`
+          : (sc.pending_count > 0 ? " (pending verification)" : "");
+        return `<a href="${href}" class="chip" title="Verified: ${sc.verified_count}, Pending: ${sc.pending_count}"><strong>${escapeHtml(sc.code)}</strong>&nbsp;— ${escapeHtml(sc.name)}${countTag}</a>`;
+      }).join("");
+    } catch (e) {
+      subjEl.innerHTML = '<option value="">Could not load subjects</option>';
+    }
+  }
+
+  branchEl?.addEventListener("change", loadSubjects);
+  semEl?.addEventListener("change", loadSubjects);
+})();
+</script>
+{% endblock %}

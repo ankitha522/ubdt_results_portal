@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}UBDTCE Davangere &bull; Academic Results &amp; OCR Portal{% endblock %}
+{% block content %}
+<section class="hero">
+  <img src="{{ url_for('static', filename='images/ubdt_campus.jpg') }}" alt="UBDT College of Engineering Davangere Campus" class="hero-bg">
+  <div class="hero-overlay"></div>
+  <div class="hero-content">
+    <div class="hero-badges">
+      <img src="{{ url_for('static', filename='images/vtu_logo.jpg') }}" alt="VTU Belagavi" class="hero-crest vtu">
+      <img src="{{ url_for('static', filename='images/ubdt_logo.jpg') }}" alt="UBDTCE Davangere" class="hero-crest">
+    </div>
+    <span class="hero-eyebrow">Visvesvaraya Technological University &bull; Belagavi</span>
+    <h1>Student Marksheet OCR &amp; Academic Results Portal</h1>
+    <p>
+      Upload marksheets, run automated Tesseract OCR extraction, review and correct marks directly,
+      and submit verified academic records straight to the UBDTCE staff dashboard for instant
+      individual and subject-wise class analytics.
+    </p>
+    <div class="hero-actions">
+      <a href="{{ url_for('student_login') }}" class="btn btn-gold btn-lg">Student Login</a>
+      <a href="{{ url_for('student_register') }}" class="btn btn-outline-light btn-lg">Student Registration</a>
+      <a href="{{ url_for('staff_login') }}" class="btn btn-primary btn-lg" style="border-color:rgba(255,255,255,0.35);">Authorized Staff Login</a>
+    </div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Student Workflow</h2>
+      <span class="badge badge-submitted">Self-Extract &amp; Verify</span>
+    </div>
+    <ol class="workflow-steps">
+      <li><span class="step-num">1</span>Register with USN, Name, Semester, Branch &amp; Password</li>
+      <li><span class="step-num">2</span>Log in and upload marksheet (JPG, JPEG, PNG, or PDF)</li>
+      <li><span class="step-num">3</span>Click <strong>Extract Marks</strong> (Tesseract OCR + Pillow + PyMuPDF)</li>
+      <li><span class="step-num">4</span>Check &amp; manually correct any OCR mistakes in the editable table</li>
+      <li><span class="step-num">5</span>Totals &amp; percentages recalculate automatically in real time</li>
+      <li><span class="step-num">6</span>Preview corrected results and <strong>Submit</strong> to MySQL database</li>
+    </ol>
+    <div class="mt-2" style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+      <a href="{{ url_for('student_register') }}" class="btn btn-primary btn-sm">Create Student Account</a>
+      <a href="{{ url_for('student_login') }}" class="btn btn-outline btn-sm">Student Sign In</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Authorized Staff Workflow</h2>
+      <span class="badge badge-verified">Admin-Issued Accounts</span>
+    </div>
+    <ol class="workflow-steps">
+      <li><span class="step-num gold">1</span>Log in with Admin-issued Staff Login ID &amp; Password</li>
+      <li><span class="step-num gold">2</span>Review student-submitted marksheets &amp; structured marks</li>
+      <li><span class="step-num gold">3</span>Verify accurate records or return with correction remarks</li>
+      <li><span class="step-num gold">4</span>Search individual results by USN (e.g., <strong>4UB24EC052</strong>)</li>
+      <li><span class="step-num gold">5</span>Enter Subject Code (e.g., <strong>BEC401</strong>) for class-wide marks</li>
+      <li><span class="step-num gold">6</span>Analyze averages, highest/lowest &amp; export Excel / PDF</li>
+    </ol>
+    <div class="mt-2">
+      <a href="{{ url_for('staff_login') }}" class="btn btn-gold btn-sm">Open Staff Portal</a>
+    </div>
+  </div>
+</div>
+
+<div class="grid-3">
+  <div class="stat-card">
+    <div class="stat-label">OCR Engine Stack</div>
+    <div class="stat-value" style="font-size:1.15rem;">Tesseract + PyMuPDF</div>
+    <div class="stat-hint">Pytesseract &amp; Pillow preprocessing for images and PDFs</div>
+  </div>
+  <div class="stat-card gold">
+    <div class="stat-label">Status Lifecycle</div>
+    <div class="stat-value" style="font-size:1.15rem;">Draft &rarr; Submitted &rarr; Verified</div>
+    <div class="stat-hint">Locked after submission unless returned for correction</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-label">Class Reports</div>
+    <div class="stat-value" style="font-size:1.15rem;">Excel &amp; PDF Exports</div>
+    <div class="stat-hint">Instant styled downloads filtered by branch &amp; semester</div>
+  </div>
+</div>
+{% endblock %}

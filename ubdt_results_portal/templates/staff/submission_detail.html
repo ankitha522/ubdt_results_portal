@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Verify Marksheet #{{ ms.id }} &bull; {{ ms.usn }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Verify Marksheet Submission</h1>
+    <p class="page-subtitle">
+      <a href="{{ url_for('staff_individual_result', usn=ms.usn) }}" style="font-weight:700;">{{ ms.usn }}</a>
+      &bull; <strong>{{ ms.student_name }}</strong> &bull; Semester {{ ms.semester }} &bull; {{ BRANCH_MAP.get(ms.branch, ms.branch) }}
+      &nbsp;
+      {% if ms.status == STATUS_VERIFIED %}
+        <span class="badge badge-verified">{{ ms.status }}</span>
+      {% elif ms.status == STATUS_SUBMITTED %}
+        <span class="badge badge-submitted">{{ ms.status }}</span>
+      {% else %}
+        <span class="badge badge-rejected">{{ ms.status }}</span>
+      {% endif %}
+    </p>
+  </div>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+    <a href="{{ url_for('staff_individual_result', usn=ms.usn) }}" class="btn btn-outline btn-sm">Student Complete Result</a>
+    <a href="{{ url_for('staff_submissions') }}" class="btn btn-outline btn-sm">&larr; All Submissions</a>
+  </div>
+</div>
+
+<div class="workspace-split">
+  <!-- LEFT: Uploaded Marksheet Document -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Uploaded Marksheet</h2>
+      <a href="{{ url_for('staff_submission_file', marksheet_id=ms.id) }}" target="_blank" class="btn btn-outline btn-sm">Open Full Size</a>
+    </div>
+    <div class="viewer-frame">
+      {% if ms.file_type == 'pdf' %}
+        <iframe src="{{ url_for('staff_submission_file', marksheet_id=ms.id) }}" title="Student Marksheet PDF"></iframe>
+      {% else %}
+        <img src="{{ url_for('staff_submission_file', marksheet_id=ms.id) }}" alt="Student Marksheet Image">
+      {% endif %}
+    </div>
+    {% if ms.raw_ocr_text %}
+      <details style="margin-top:0.85rem;">
+        <summary style="cursor:pointer;font-size:0.83rem;font-weight:600;color:var(--navy);">View Raw OCR Output</summary>
+        <pre class="ocr-box">{{ ms.raw_ocr_text }}</pre>
+      </details>
+    {% endif %}
+  </div>
+
+  <!-- RIGHT: Corrected Marks, OCR Comparison & Verification Controls -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Submitted (Corrected) Marks</h2>
+        <span class="text-muted">Submitted {{ ms.submitted_at|fmt_date }}</span>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:1rem;">
+        <div class="stat-card" style="padding:0.7rem 0.85rem;">
+          <div class="stat-label">Total Subjects</div>
+          <div class="stat-value" style="font-size:1.3rem;">{{ ms.total_subjects }}</div>
+        </div>
+        <div class="stat-card" style="padding:0.7rem 0.85rem;">
+          <div class="stat-label">Grand Total</div>
+          <div class="stat-value" style="font-size:1.3rem;">{{ ms.grand_total_marks|fmt_num }} / {{ ms.grand_max_marks|fmt_num }}</div>
+        </div>
+        <div class="stat-card gold" style="padding:0.7rem 0.85rem;">
+          <div class="stat-label">Overall %</div>
+          <div class="stat-value" style="font-size:1.3rem;">{{ "%.2f"|format(ms.overall_percentage or 0) }}%</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="center-col">Sl.</th>
+              <th>Subject Code</th>
+              <th>Subject Name</th>
+              <th class="num-col">Internal</th>
+              <th class="num-col">External</th>
+              <th class="num-col">Total</th>
+              <th class="center-col">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in subjects %}
+              <tr class="{% if not s.is_pass %}row-fail{% endif %}">
+                <td class="center-col">{{ loop.index }}</td>
+                <td class="fw-bold">
+                  <a href="{{ url_for('staff_subject_results', branch=ms.branch, semester=ms.semester, subject_code=s.subject_code) }}">
+                    {{ s.subject_code }}
+                  </a>
+                </td>
+                <td>{{ s.subject_name }}</td>
+                <td class="num-col">{{ s.internal_marks|fmt_num }}</td>
+                <td class="num-col">{{ s.external_marks|fmt_num }}</td>
+                <td class="num-col fw-bold">{{ s.total_marks|fmt_num }}</td>
+                <td class="center-col">
+                  {% if s.is_pass %}
+                    <span class="badge badge-pass">PASS</span>
+                  {% else %}
+                    <span class="badge badge-fail" title="{{ s.result_reason_text }}">FAIL</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if ocr_data %}
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">OCR-Extracted vs Student-Corrected Marks</h2>
+          {% if corrected_count > 0 %}
+            <span class="badge badge-changed">{{ corrected_count }} Change{{ 's' if corrected_count != 1 else '' }} by Student</span>
+          {% else %}
+            <span class="badge badge-pass">Exact Match with OCR</span>
+          {% endif %}
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" style="font-size:0.82rem;">
+            <thead>
+              <tr>
+                <th>Subject Code</th>
+                <th>OCR (Int / Ext / Tot)</th>
+                <th>Submitted (Int / Ext / Tot)</th>
+                <th class="center-col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in comparison_rows %}
+                <tr>
+                  <td class="fw-bold">{{ row.subject_code }}</td>
+                  <td>
+                    {% if row.ocr %}
+                      <div>{{ row.ocr.internal_marks|fmt_num }} / {{ row.ocr.external_marks|fmt_num }} / {{ row.ocr.total_marks|fmt_num }}</div>
+                      <div class="text-muted" style="font-size:0.74rem;">{{ row.ocr.subject_name }}</div>
+                    {% else %}
+                      <span class="text-muted">&mdash; Not extracted by OCR &mdash;</span>
+                    {% endif %}
+                  </td>
+                  <td class="{% if row.status_tag in ('Corrected', 'Added') %}diff-cell-changed{% endif %}">
+                    {% if row.submitted %}
+                      <div>{{ row.submitted.internal_marks|fmt_num }} / {{ row.submitted.external_marks|fmt_num }} / {{ row.submitted.total_marks|fmt_num }}</div>
+                      <div class="text-muted" style="font-size:0.74rem;">{{ row.submitted.subject_name }}</div>
+                    {% else %}
+                      <span class="text-muted">&mdash; Removed by student &mdash;</span>
+                    {% endif %}
+                  </td>
+                  <td class="center-col">
+                    {% if row.status_tag == 'Match' %}
+                      <span class="badge badge-pass">Match</span>
+                    {% elif row.status_tag == 'Corrected' %}
+                      <span class="badge badge-changed">Corrected</span>
+                    {% elif row.status_tag == 'Added' %}
+                      <span class="badge badge-added">Added</span>
+                    {% else %}
+                      <span class="badge badge-removed">Removed</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+
+    <!-- Verification / Rejection Action Card -->
+    <div class="card" style="border-left:4px solid var(--navy);">
+      <div class="card-header">
+        <h2 class="card-title">Verification Decision</h2>
+        {% if ms.reviewer_name %}
+          <span class="text-muted">Last reviewed by {{ ms.reviewer_name }} ({{ ms.reviewed_at|fmt_date }})</span>
+        {% endif %}
+      </div>
+
+      {% if ms.staff_remarks %}
+        <div class="alert {% if ms.status == STATUS_VERIFIED %}alert-success{% else %}alert-warning{% endif %}" style="margin-bottom:0.9rem;">
+          <span><strong>Current Remarks:</strong> {{ ms.staff_remarks }}</span>
+        </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('staff_review_submission', marksheet_id=ms.id) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label for="remarks">Remarks / Correction Instructions <span class="text-muted">(required when rejecting)</span></label>
+          <textarea id="remarks" name="remarks" rows="3" class="form-control"
+                    placeholder="e.g., External marks for BEC401 do not match the uploaded PDF. Please correct and resubmit."></textarea>
+        </div>
+        <div style="display:flex;gap:0.7rem;flex-wrap:wrap;">
+          <button type="submit" name="decision" value="verify" class="btn btn-success btn-lg">
+            Approve &amp; Verify
+          </button>
+          <button type="submit" name="decision" value="reject" class="btn btn-danger btn-lg">
+            Reject &amp; Request Correction
+          </button>
+        </div>
+      </form>
+      <p class="text-muted mt-1 mb-0" style="font-size:0.79rem;">
+        Only approved (<strong>Verified</strong>) marksheets are included in official subject-wise reports and class percentage calculations.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Manage Staff Accounts &bull; Administrator{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Manage Authorized Staff Accounts</h1>
+    <p class="page-subtitle">Only authorized administrators can issue, deactivate, or reset faculty login credentials.</p>
+  </div>
+</div>
+
+<div class="card" style="border-left:4px solid var(--gold);">
+  <div class="card-header">
+    <h2 class="card-title">Create New Staff Account</h2>
+  </div>
+  <form method="post" action="{{ url_for('manage_staff_create') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
+      <div class="form-group">
+        <label for="staff_id">Staff Login ID / Username</label>
+        <input type="text" id="staff_id" name="staff_id" class="form-control" placeholder="e.g., STAFF_EC01" style="text-transform:uppercase;" required>
+      </div>
+      <div class="form-group">
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" class="form-control" placeholder="e.g., Prof. Anita Desai" required>
+      </div>
+      <div class="form-group">
+        <label for="department">Department</label>
+        <input type="text" id="department" name="department" class="form-control" value="Electronics & Communication" required>
+      </div>
+      <div class="form-group">
+        <label for="email">Email (optional)</label>
+        <input type="email" id="email" name="email" class="form-control" placeholder="faculty@ubdtce.org">
+      </div>
+      <div class="form-group">
+        <label for="role">Role</label>
+        <select id="role" name="role" class="form-control">
+          <option value="staff">Staff (Faculty)</option>
+          <option value="admin">Administrator</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="password">Initial Password</label>
+        <input type="password" id="password" name="password" class="form-control" placeholder="Minimum 6 characters" required>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">Create Authorized Account</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Existing Staff &amp; Admin Accounts ({{ accounts|length }})</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Staff ID</th>
+          <th>Name</th>
+          <th>Department</th>
+          <th class="center-col">Role</th>
+          <th class="center-col">Status</th>
+          <th>Created By</th>
+          <th>Reset Password</th>
+          <th class="center-col">Toggle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for acc in accounts %}
+          <tr>
+            <td class="fw-bold">{{ acc.staff_id }}</td>
+            <td>{{ acc.name }}<br><span class="text-muted" style="font-size:0.76rem;">{{ acc.email or "" }}</span></td>
+            <td>{{ acc.department }}</td>
+            <td class="center-col">
+              <span class="badge {% if acc.role == 'admin' %}badge-admin{% else %}badge-draft{% endif %}">{{ acc.role|upper }}</span>
+            </td>
+            <td class="center-col">
+              <span class="badge {% if acc.is_active %}badge-verified{% else %}badge-rejected{% endif %}">
+                {% if acc.is_active %}Active{% else %}Inactive{% endif %}
+              </span>
+            </td>
+            <td style="font-size:0.82rem;">{{ acc.created_by or "—" }}</td>
+            <td>
+              <form method="post" action="{{ url_for('manage_staff_reset_password', account_id=acc.id) }}" style="display:flex;gap:0.35rem;align-items:center;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="password" name="new_password" class="tbl-input" placeholder="New pw" minlength="6" required style="max-width:120px;">
+                <button type="submit" class="btn btn-outline btn-sm">Reset</button>
+              </form>
+            </td>
+            <td class="center-col">
+              {% if acc.id != session.get('staff_pk') %}
+                <form method="post" action="{{ url_for('manage_staff_toggle', account_id=acc.id) }}" class="inline-form">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn {% if acc.is_active %}btn-danger{% else %}btn-success{% endif %} btn-sm">
+                    {% if acc.is_active %}Deactivate{% else %}Activate{% endif %}
+                  </button>
+                </form>
+              {% else %}
+                <span class="text-muted" style="font-size:0.78rem;">Current</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}Marksheet #{{ ms.id }} &bull; OCR Workspace{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      {% if editable %}OCR Extraction &amp; Correction Workspace{% else %}Submitted Marksheet Record{% endif %}
+    </h1>
+    <p class="page-subtitle">
+      File: <strong>{{ ms.original_filename }}</strong> &bull; Uploaded: {{ ms.created_at|fmt_date }}
+      &nbsp;
+      {% if ms.status == STATUS_VERIFIED %}
+        <span class="badge badge-verified">{{ ms.status }}</span>
+      {% elif ms.status == STATUS_SUBMITTED %}
+        <span class="badge badge-submitted">{{ ms.status }}</span>
+      {% elif ms.status == STATUS_REJECTED %}
+        <span class="badge badge-rejected">{{ ms.status }}</span>
+      {% else %}
+        <span class="badge badge-draft">{{ ms.status }}</span>
+      {% endif %}
+    </p>
+  </div>
+  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+    <a href="{{ url_for('student_marksheet_file', marksheet_id=ms.id) }}" target="_blank" class="btn btn-outline btn-sm">Open File in New Tab</a>
+    {% if editable %}
+      <form method="post" action="{{ url_for('student_delete_marksheet', marksheet_id=ms.id) }}"
+            class="inline-form"
+            onsubmit="return confirm('Delete this uploaded marksheet ({{ ms.original_filename }}) and return to dashboard?');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger btn-sm">Delete Marksheet</button>
+      </form>
+    {% endif %}
+    <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline btn-sm">&larr; Back to Dashboard</a>
+  </div>
+</div>
+
+{% if ms.status == STATUS_REJECTED %}
+  <div class="alert alert-error" style="margin-bottom:1.1rem;">
+    <div>
+      <strong>Returned for Correction by Staff{% if ms.reviewer_name %} ({{ ms.reviewer_name }}){% endif %}:</strong><br>
+      {{ ms.staff_remarks or "Please review your submitted marks against the marksheet and resubmit." }}
+      <br><span style="font-size:0.82rem;">Editing is now unlocked. Correct any mistakes below, preview, and resubmit.</span>
+    </div>
+  </div>
+{% elif ms.status == STATUS_SUBMITTED %}
+  <div class="alert alert-warning" style="margin-bottom:1.1rem;">
+    <span>
+      <strong>Record Locked:</strong> This marksheet was submitted on {{ ms.submitted_at|fmt_date }} and is awaiting staff verification.
+      You cannot modify it unless staff returns it for correction.
+    </span>
+  </div>
+{% elif ms.status == STATUS_VERIFIED %}
+  <div class="alert alert-success" style="margin-bottom:1.1rem;">
+    <span>
+      <strong>Verified by Staff{% if ms.reviewer_name %} ({{ ms.reviewer_name }}){% endif %}</strong> on {{ ms.reviewed_at|fmt_date }}.
+      {% if ms.staff_remarks %}Remarks: {{ ms.staff_remarks }}{% endif %}
+    </span>
+  </div>
+{% endif %}
+
+<div id="workspace-feedback"></div>
+
+<div class="workspace-split">
+  <!-- LEFT: Uploaded Marksheet Preview -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Uploaded Marksheet</h2>
+      <span class="badge badge-draft">{{ ms.file_type|upper }}</span>
+    </div>
+    <div class="viewer-frame">
+      {% if ms.file_type == 'pdf' %}
+        <iframe src="{{ url_for('student_marksheet_file', marksheet_id=ms.id) }}" title="Uploaded PDF Marksheet"></iframe>
+      {% else %}
+        <img src="{{ url_for('student_marksheet_file', marksheet_id=ms.id) }}" alt="Uploaded Marksheet">
+      {% endif %}
+    </div>
+
+    {% if editable %}
+      <div class="mt-2" style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
+        <button type="button" id="extract-ocr-btn" class="btn btn-gold btn-lg" style="flex:1;">
+          Extract Marks (Run OCR)
+        </button>
+      </div>
+      <p class="text-muted mt-1 mb-0" style="font-size:0.8rem;">
+        Powered by Tesseract OCR, Pytesseract, Pillow &amp; PyMuPDF. After extraction, double-check every subject code, name, and mark against this document.
+      </p>
+    {% endif %}
+
+    <details style="margin-top:0.9rem;">
+      <summary style="cursor:pointer;font-size:0.84rem;font-weight:600;color:var(--navy);">
+        View Raw OCR Text <span id="ocr-engine-note" class="text-muted" style="font-weight:400;"></span>
+      </summary>
+      <pre id="raw-ocr-text" class="ocr-box">{{ ms.raw_ocr_text or "Click 'Extract Marks' to run OCR on this marksheet." }}</pre>
+    </details>
+  </div>
+
+  <!-- RIGHT: Extracted Data & Editable Table -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">
+        {% if editable %}Extracted Academic Information (Editable){% else %}Final Submitted Academic Information{% endif %}
+      </h2>
+      {% if editable %}
+        <button type="button" id="add-row-btn" class="btn btn-outline btn-sm">+ Add Subject Row</button>
+      {% endif %}
+    </div>
+
+    <!-- Student Details -->
+    <div class="form-grid" style="margin-bottom:0.6rem;">
+      <div class="form-group">
+        <label for="meta-usn">Student USN</label>
+        <input type="text" id="meta-usn" class="form-control" value="{{ ms.usn }}"
+               style="text-transform:uppercase;font-weight:600;" {% if not editable %}readonly{% endif %}>
+      </div>
+      <div class="form-group">
+        <label for="meta-name">Student Name</label>
+        <input type="text" id="meta-name" class="form-control" value="{{ ms.student_name }}" {% if not editable %}readonly{% endif %}>
+      </div>
+      <div class="form-group">
+        <label for="meta-sem">Semester</label>
+        <select id="meta-sem" class="form-control" {% if not editable %}disabled{% endif %}>
+          {% for s in SEMESTERS %}
+            <option value="{{ s }}" {% if s == ms.semester %}selected{% endif %}>Semester {{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="meta-branch">Department</label>
+        <select id="meta-branch" class="form-control" {% if not editable %}disabled{% endif %}>
+          {% for code, label in BRANCHES %}
+            <option value="{{ code }}" {% if code == ms.branch %}selected{% endif %}>{{ code }} &mdash; {{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <!-- Live Summary Strip -->
+    <div class="grid-4" style="margin:0.75rem 0 1rem;">
+      <div class="stat-card" style="padding:0.65rem 0.8rem;">
+        <div class="stat-label">Subjects</div>
+        <div class="stat-value" style="font-size:1.25rem;" id="sum-subjects">{{ subjects|length }}</div>
+      </div>
+      <div class="stat-card" style="padding:0.65rem 0.8rem;">
+        <div class="stat-label">Total Marks</div>
+        <div class="stat-value" style="font-size:1.25rem;" id="sum-total">{{ ms.grand_total_marks|fmt_num }}</div>
+      </div>
+      <div class="stat-card" style="padding:0.65rem 0.8rem;">
+        <div class="stat-label">Max Marks</div>
+        <div class="stat-value" style="font-size:1.25rem;" id="sum-max">{{ ms.grand_max_marks|fmt_num }}</div>
+      </div>
+      <div class="stat-card gold" style="padding:0.65rem 0.8rem;">
+        <div class="stat-label">Overall %</div>
+        <div class="stat-value" style="font-size:1.25rem;" id="sum-pct">{{ "%.2f"|format(ms.overall_percentage or 0) }}%</div>
+      </div>
+    </div>
+
+    <!-- Subject-wise Marks Table (Maximum Marks = 100 per subject) -->
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Subject Code</th>
+            <th>Subject Name</th>
+            <th class="num-col">Internal</th>
+            <th class="num-col">External</th>
+            <th class="num-col">Total (/100)</th>
+            <th class="num-col">%</th>
+            {% if editable %}<th class="center-col">Remove</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody id="subjects-tbody">
+          {% if editable %}
+            {% if subjects %}
+              {% for s in subjects %}
+                <tr class="subject-row">
+                  <td><input type="text" class="tbl-input code" data-field="subject_code" value="{{ s.subject_code }}" maxlength="15"></td>
+                  <td><input type="text" class="tbl-input name" data-field="subject_name" value="{{ s.subject_name }}"></td>
+                  <td><input type="number" step="0.5" min="0" max="100" class="tbl-input num" data-field="internal_marks" value="{{ s.internal_marks|fmt_num }}"></td>
+                  <td><input type="number" step="0.5" min="0" max="100" class="tbl-input num" data-field="external_marks" value="{{ s.external_marks|fmt_num }}"></td>
+                  <td class="num-col fw-bold" data-calc="total">{{ s.total_marks|fmt_num }}</td>
+                  <td class="num-col fw-bold" data-calc="pct">{{ "%.2f"|format(s.percentage) }}%</td>
+                  <td class="center-col">
+                    <button type="button" class="btn btn-danger btn-sm remove-row-btn">Remove</button>
+                  </td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr class="empty-row">
+                <td colspan="7" class="empty-state" style="padding:1.4rem;">
+                  <strong>No marks extracted yet</strong>
+                  Click <em>Extract Marks (Run OCR)</em> on the left, or click <em>+ Add Subject Row</em> to enter subjects manually.
+                </td>
+              </tr>
+            {% endif %}
+          {% else %}
+            {% for s in subjects %}
+              <tr>
+                <td class="fw-bold">{{ s.subject_code }}</td>
+                <td>{{ s.subject_name }}</td>
+                <td class="num-col">{{ s.internal_marks|fmt_num }}</td>
+                <td class="num-col">{{ s.external_marks|fmt_num }}</td>
+                <td class="num-col fw-bold">{{ s.total_marks|fmt_num }}</td>
+                <td class="num-col fw-bold">{{ "%.2f"|format(s.percentage) }}%</td>
+              </tr>
+            {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if editable %}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-top:1.15rem;">
+        <button type="button" id="save-draft-btn" class="btn btn-outline">Save as Draft</button>
+        <button type="button" id="preview-submit-btn" class="btn btn-success btn-lg">Preview &amp; Submit Final Results</button>
+      </div>
+      <p class="text-muted mt-1 mb-0" style="font-size:0.8rem;">
+        Note: Once submitted, your record is locked and forwarded to the staff dashboard. Make sure all values match your original marksheet.
+      </p>
+    {% endif %}
+  </div>
+</div>
+
+{% if editable %}
+<!-- Preview Before Final Submission Modal -->
+<div class="modal-backdrop" id="preview-modal" role="dialog" aria-modal="true">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 style="margin:0;font-size:1.08rem;">Preview Corrected Academic Information</h3>
+      <button type="button" data-close-modal style="background:none;border:none;color:#FFFFFF;font-size:1.4rem;cursor:pointer;">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid-4" style="margin-bottom:1rem;background:var(--surface-alt);padding:0.85rem;border-radius:var(--radius-sm);border:1px solid var(--border);">
+        <div><div class="stat-label">USN</div><div class="fw-bold" id="prev-usn"></div></div>
+        <div><div class="stat-label">Student Name</div><div class="fw-bold" id="prev-name"></div></div>
+        <div><div class="stat-label">Semester</div><div class="fw-bold" id="prev-sem"></div></div>
+        <div><div class="stat-label">Branch</div><div class="fw-bold" id="prev-branch"></div></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="center-col">Sl.</th>
+              <th>Subject Code</th>
+              <th>Subject Name</th>
+              <th class="num-col">Internal</th>
+              <th class="num-col">External</th>
+              <th class="num-col">Total</th>
+              <th class="num-col">%</th>
+            </tr>
+          </thead>
+          <tbody id="prev-tbody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3">Total Subjects: <span id="prev-total-subjects">0</span></td>
+              <td colspan="2" class="num-col">Grand Total:</td>
+              <td class="num-col" id="prev-grand-total">0 / 0</td>
+              <td class="num-col" id="prev-overall-pct">0.00%</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="alert alert-warning mt-2 mb-0">
+        <span>
+          By clicking <strong>Confirm &amp; Submit to Database</strong>, you confirm that all marks above match your uploaded marksheet.
+          This record will be locked and sent to staff for verification.
+        </span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" data-close-modal>Go Back &amp; Edit</button>
+      <button type="button" class="btn btn-success btn-lg" id="confirm-submit-btn">Confirm &amp; Submit to Database</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if editable %}
+<script>
+  window.MARKSHEET_CONFIG = {
+    extractUrl: {{ url_for('student_extract_ocr', marksheet_id=ms.id)|tojson }},
+    saveUrl: {{ url_for('student_save_or_submit', marksheet_id=ms.id)|tojson }},
+    csrfToken: {{ csrf_token()|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/marksheet.js') }}"></script>
+{% endif %}
+{% endblock %}

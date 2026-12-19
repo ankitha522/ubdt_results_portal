@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}My Academic Results &bull; {{ result.student.usn }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">My Academic Results</h1>
+    <p class="page-subtitle">
+      <strong>{{ result.student.name }}</strong> ({{ result.student.usn }}) &bull;
+      {{ BRANCH_MAP.get(result.student.branch, result.student.branch) }}
+    </p>
+  </div>
+  <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline">&larr; Back to Dashboard</a>
+</div>
+
+<div class="grid-4" style="margin-bottom:1.25rem;">
+  <div class="stat-card">
+    <div class="stat-label">Total Subjects</div>
+    <div class="stat-value">{{ result.total_subjects }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Grand Total Marks</div>
+    <div class="stat-value">{{ result.grand_total_marks|fmt_num }} <span style="font-size:0.95rem;color:var(--text-light);">/ {{ result.grand_max_marks|fmt_num }}</span></div>
+  </div>
+  <div class="stat-card gold">
+    <div class="stat-label">Overall Percentage</div>
+    <div class="stat-value">{{ "%.2f"|format(result.overall_percentage) }}%</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-label">Semesters Recorded</div>
+    <div class="stat-value">{{ result.semester_summary|length }}</div>
+  </div>
+</div>
+
+{% if result.semester_summary %}
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Semester-Wise Performance</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Semester</th>
+            <th class="center-col">Subjects</th>
+            <th class="num-col">Marks Obtained</th>
+            <th class="num-col">Percentage</th>
+            <th style="width:32%;">Progress</th>
+            <th class="center-col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sem in result.semester_summary %}
+            <tr>
+              <td class="fw-bold">Semester {{ sem.semester }}</td>
+              <td class="center-col">{{ sem.subject_count }}</td>
+              <td class="num-col">{{ sem.total_marks|fmt_num }} / {{ sem.max_marks|fmt_num }}</td>
+              <td class="num-col fw-bold">{{ "%.2f"|format(sem.percentage) }}%</td>
+              <td>
+                <div class="perf-bar-wrap">
+                  <div class="perf-bar-fill" style="width:{{ [sem.percentage, 100]|min }}%;"></div>
+                </div>
+              </td>
+              <td class="center-col">
+                <span class="badge {% if sem.status_label == STATUS_VERIFIED %}badge-verified{% else %}badge-submitted{% endif %}">
+                  {{ sem.status_label }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Subject-Wise Marks (Submitted &amp; Verified)</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="center-col">Sem</th>
+            <th>Subject Code</th>
+            <th>Subject Name</th>
+            <th class="num-col">Internal</th>
+            <th class="num-col">External</th>
+            <th class="num-col">Total</th>
+            <th class="center-col">Result</th>
+            <th class="center-col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in result.subjects %}
+            <tr class="{% if not s.is_pass %}row-fail{% endif %}">
+              <td class="center-col">{{ s.semester }}</td>
+              <td class="fw-bold">{{ s.subject_code }}</td>
+              <td>{{ s.subject_name }}</td>
+              <td class="num-col">{{ s.internal_marks|fmt_num }}</td>
+              <td class="num-col">{{ s.external_marks|fmt_num }}</td>
+              <td class="num-col fw-bold">{{ s.total_marks|fmt_num }}</td>
+              <td class="center-col">
+                {% if s.is_pass %}
+                  <span class="badge badge-pass">PASS</span>
+                {% else %}
+                  <span class="badge badge-fail" title="{{ s.result_reason_text }}">FAIL</span>
+                {% endif %}
+              </td>
+              <td class="center-col">
+                <span class="badge {% if s.status == STATUS_VERIFIED %}badge-verified{% else %}badge-submitted{% endif %}">
+                  {{ s.status }}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <strong>No submitted or verified results yet</strong>
+    Upload a marksheet from your dashboard, extract &amp; correct marks, and submit to see your official results here.
+  </div>
+{% endif %}
+{% endblock %}

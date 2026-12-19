@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Faculty Dashboard &bull; UBDT Results Portal{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Faculty Dashboard Overview</h1>
+    <p class="page-subtitle">
+      Welcome, <strong>{{ session.get('user_name') }}</strong> ({{ session.get('department') }})
+    </p>
+  </div>
+  {% if session.get('role') == 'admin' %}
+    <a href="{{ url_for('manage_staff') }}" class="btn btn-gold btn-sm">Manage Staff Accounts</a>
+  {% endif %}
+</div>
+
+<!-- Exactly two dynamic summary cards as specified -->
+<div class="grid-2" style="margin-bottom:1.4rem;">
+  <a href="{{ url_for('staff_students') }}" class="stat-card" style="text-decoration:none;display:block;">
+    <div class="stat-label">Total Registered Students</div>
+    <div class="stat-value" style="font-size:2.35rem;margin-top:0.35rem;">{{ counts.students }}</div>
+    <div class="stat-hint">Dynamic count from database &bull; Click to view students &rarr;</div>
+  </a>
+  <a href="{{ url_for('staff_submissions') }}" class="stat-card gold" style="text-decoration:none;display:block;">
+    <div class="stat-label">Total Uploaded Marksheets</div>
+    <div class="stat-value" style="font-size:2.35rem;margin-top:0.35rem;">{{ counts.marksheets }}</div>
+    <div class="stat-hint">All uploaded marksheets in database &bull; Click to verify &rarr;</div>
+  </a>
+</div>
+
+<!-- Quick Actions -->
+<div class="grid-2" style="margin-bottom:1.25rem;">
+  <div class="card" style="border-left:4px solid var(--gold);margin-bottom:0;">
+    <div class="card-header">
+      <h2 class="card-title">Subject-Wise Marks Report</h2>
+    </div>
+    <p class="text-muted" style="margin-top:0;">
+      Select a department, semester, and subject to view verified student marks in ascending USN order and calculate the class percentage.
+    </p>
+    <a href="{{ url_for('staff_subject_results') }}" class="btn btn-gold">Open Subject-Wise Marks &rarr;</a>
+  </div>
+
+  <div class="card" style="border-left:4px solid var(--navy);margin-bottom:0;">
+    <div class="card-header">
+      <h2 class="card-title">Search Individual Student Marks</h2>
+    </div>
+    <form method="get" action="{{ url_for('staff_student_lookup') }}" class="filter-bar">
+      <div class="form-group">
+        <label for="lookup-usn">Student USN</label>
+        <input type="text" id="lookup-usn" name="usn" class="form-control"
+               placeholder="e.g., 4UB24EC052" style="text-transform:uppercase;" required>
+      </div>
+      <div class="form-group" style="flex:0 0 auto;min-width:auto;">
+        <button type="submit" class="btn btn-primary">View Marksheet</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Recent Submitted / Reviewed Marksheets -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">Recent Marksheet Submissions</h2>
+    <a href="{{ url_for('staff_submissions') }}" class="btn btn-outline btn-sm">Go to Verification &rarr;</a>
+  </div>
+
+  {% if recent %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>USN</th>
+            <th>Student Name</th>
+            <th class="center-col">Department</th>
+            <th class="center-col">Sem</th>
+            <th class="center-col">Subjects</th>
+            <th class="num-col">Total %</th>
+            <th class="center-col">Status</th>
+            <th class="center-col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in recent %}
+            <tr>
+              <td class="fw-bold"><a href="{{ url_for('staff_individual_result', usn=m.usn) }}">{{ m.usn }}</a></td>
+              <td><a href="{{ url_for('staff_individual_result', usn=m.usn) }}">{{ m.student_name }}</a></td>
+              <td class="center-col">{{ m.branch }}</td>
+              <td class="center-col">{{ m.semester }}</td>
+              <td class="center-col">{{ m.total_subjects }}</td>
+              <td class="num-col fw-bold">{{ "%.2f"|format(m.overall_percentage or 0) }}%</td>
+              <td class="center-col">
+                {% if m.status == STATUS_VERIFIED %}
+                  <span class="badge badge-verified">{{ m.status }}</span>
+                {% elif m.status == STATUS_SUBMITTED %}
+                  <span class="badge badge-submitted">{{ m.status }}</span>
+                {% else %}
+                  <span class="badge badge-rejected">{{ m.status }}</span>
+                {% endif %}
+              </td>
+              <td class="center-col">
+                <a href="{{ url_for('staff_submission_detail', marksheet_id=m.id) }}" class="btn btn-primary btn-sm">Review</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <strong>No student submissions yet</strong>
+      Once students extract, correct, and submit their marksheets, they will appear here for verification.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

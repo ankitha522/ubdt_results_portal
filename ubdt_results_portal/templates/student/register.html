@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Student Registration &bull; UBDT Results Portal{% endblock %}
+{% block content %}
+<div class="container-narrow" style="max-width:580px;">
+  <div class="auth-card">
+    <div class="auth-header">
+      <img src="{{ url_for('static', filename='images/ubdt_logo.jpg') }}" alt="UBDTCE Emblem">
+      <h1>Student Registration</h1>
+      <p>Create your account to upload marksheets &amp; submit OCR-verified marks</p>
+    </div>
+    <div class="auth-body">
+      <form method="post" action="{{ url_for('student_register') }}" novalidate>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="usn">University Seat Number (USN)</label>
+            <input type="text" id="usn" name="usn" class="form-control" placeholder="e.g., 4UB24EC052"
+                   value="{{ form_data.get('usn', '') }}" style="text-transform:uppercase;" required>
+          </div>
+
+          <div class="form-group">
+            <label for="name">Student Full Name</label>
+            <input type="text" id="name" name="name" class="form-control" placeholder="Enter your full name"
+                   value="{{ form_data.get('name', '') }}" required>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="semester">Semester</label>
+            <select id="semester" name="semester" class="form-control" required>
+              <option value="">Select Semester</option>
+              {% for s in SEMESTERS %}
+                <option value="{{ s }}" {% if form_data.get('semester') == (s|string) %}selected{% endif %}>Semester {{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="branch">Department</label>
+            <select id="branch" name="branch" class="form-control" required>
+              <option value="">Select Department</option>
+              {% for code, label in BRANCHES %}
+                <option value="{{ code }}" {% if form_data.get('branch') == code %}selected{% endif %}>{{ code }} &mdash; {{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" class="form-control" placeholder="Minimum 6 characters" required>
+          </div>
+
+          <div class="form-group">
+            <label for="confirm_password">Confirm Password</label>
+            <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Re-enter password" required>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:0.5rem;">Register Account</button>
+      </form>
+
+      <p style="text-align:center;margin:1.1rem 0 0;font-size:0.88rem;color:var(--text-muted);">
+        Already registered? <a href="{{ url_for('student_login') }}" style="font-weight:600;">Log in with your USN</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
